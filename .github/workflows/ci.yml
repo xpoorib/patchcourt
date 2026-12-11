@@ -61,15 +61,26 @@ jobs:
                       print(f"::error title={node}::{msg[0] if msg else 'failed'}")
           PY
       - name: Coverage threshold
+        if: always()
+        shell: bash
         run: |
           python - <<'PY'
-          import subprocess, sys
-          out = subprocess.run(
-              [sys.executable, "-m", "coverage", "report", "--format=total"],
-              capture_output=True, text=True, check=True,
-          ).stdout.strip()
-          total = int(out)
-          print(f"total coverage: {total}%")
+          import json, subprocess, sys
+
+          # Go through the JSON report rather than `report --format=total`:
+          # the latter prints a human sentence instead of a number when it
+          # cannot find the data file, and parsing that raised instead of
+          # reporting a real coverage value.
+          proc = subprocess.run(
+              [sys.executable, "-m", "coverage", "json", "-o", "coverage.json", "--quiet"],
+              capture_output=True, text=True,
+          )
+          if proc.returncode != 0:
+              print(proc.stdout + proc.stderr)
+              sys.exit("coverage data missing — the test step did not record it")
+
+          total = json.load(open("coverage.json"))["totals"]["percent_covered"]
+          print(f"total coverage: {total:.2f}%")
           # Keep the floor meaningful but not brittle.
           sys.exit(0 if total >= 70 else 1)
           PY
