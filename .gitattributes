@@ -1,0 +1,13 @@
+# Normalise line endings for files whose exact bytes matter to the diff
+# parser and to golden-output comparisons. Without this a Windows checkout
+# with core.autocrlf=true rewrites `\n` to `\r\n` and diff fixtures stop
+# parsing the way the tests expect.
+*.py    text eol=lf
+*.md    text eol=lf
+*.toml  text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.patch text eol=lf
+*.diff  text eol=lf
+*.json  text eol=lf
+*.sh    text eol=lf

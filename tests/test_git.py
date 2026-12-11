@@ -84,12 +84,12 @@ class TestReadOnlyGuarantee:
 
     def test_working_tree_unchanged_after_review(self, repo):
         repository = GitRepository(repo.path)
-        before = (repo.path / "README.md").read_text()
+        before = (repo.path / "README.md").read_text(encoding="utf-8")
         repo.write("README.md", "# changed\n")
         repository.changeset_for_worktree()
-        assert (repo.path / "README.md").read_text() == "# changed\n"
+        assert (repo.path / "README.md").read_text(encoding="utf-8") == "# changed\n"
         repo.write("README.md", before)
-        assert (repo.path / "README.md").read_text() == before
+        assert (repo.path / "README.md").read_text(encoding="utf-8") == before
 
 
 class TestCommitInspection:
@@ -211,7 +211,7 @@ class TestDiffExtraction:
 class TestWorktreeSafety:
     def test_worktree_read_cannot_escape_root(self, repo, tmp_path):
         outside = tmp_path / "outside.txt"
-        outside.write_text("secret")
+        outside.write_text("secret", encoding="utf-8")
         assert GitRepository(repo.path).read_worktree_file("../outside.txt") is None
 
     def test_worktree_read_ignores_binaries(self, repo):

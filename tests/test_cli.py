@@ -108,10 +108,10 @@ class TestReviewCommand:
             ],
         )
         assert out.exists()
-        payload = json.loads(out.read_text())
+        payload = json.loads(out.read_text(encoding="utf-8"))
         assert payload["schema_version"] == "1.0"
         assert payload["verdict"]["value"] in {"CHANGES_REQUESTED", "REJECTED"}
-        assert "AKIAIOSFODNN7EXAMPLE" not in out.read_text()
+        assert "AKIAIOSFODNN7EXAMPLE" not in out.read_text(encoding="utf-8")
         assert result.exit_code in (ExitCode.BLOCKED, ExitCode.SEVERITY_THRESHOLD)
 
     def test_markdown_output(self, runner, bad_repo, tmp_path):
@@ -131,14 +131,15 @@ class TestReviewCommand:
             ],
         )
         assert out.exists()
-        text = out.read_text()
+        text = out.read_text(encoding="utf-8")
         assert text.startswith("# 🏛️ PatchCourt Review")
         assert "AKIAIOSFODNN7EXAMPLE" not in text
 
     def test_diff_file_target(self, runner, repo, tmp_path):
         diff = tmp_path / "x.diff"
         diff.write_text(
-            "diff --git a/x.py b/x.py\n--- a/x.py\n+++ b/x.py\n@@ -1,1 +1,2 @@\n import os\n+os.system('rm -rf /')\n"
+            "diff --git a/x.py b/x.py\n--- a/x.py\n+++ b/x.py\n@@ -1,1 +1,2 @@\n import os\n+os.system('rm -rf /')\n",
+            encoding="utf-8",
         )
         result = runner.invoke(app, ["review", "--diff", str(diff), "--no-ai", "--format", "json"])
         assert "x.py" in result.stdout
@@ -205,7 +206,7 @@ class TestOtherCommands:
         assert result.exit_code == 0
         config_file = repo_dir / ".patchcourt.toml"
         assert config_file.exists()
-        content = config_file.read_text()
+        content = config_file.read_text(encoding="utf-8")
         assert "[patchcourt.verdict]" in content
         # Secrets must never be written into the config file
         assert "api_key =" not in content.lower() or "api_key_env" in content
@@ -213,10 +214,10 @@ class TestOtherCommands:
     def test_config_init_refuses_overwrite(self, runner, tmp_path):
         repo_dir = tmp_path / "target"
         repo_dir.mkdir()
-        (repo_dir / ".patchcourt.toml").write_text("# existing\n")
+        (repo_dir / ".patchcourt.toml").write_text("# existing\n", encoding="utf-8")
         result = runner.invoke(app, ["config", "--init", "--path", str(repo_dir)])
         assert result.exit_code == ExitCode.USAGE
-        assert (repo_dir / ".patchcourt.toml").read_text() == "# existing\n"
+        assert (repo_dir / ".patchcourt.toml").read_text(encoding="utf-8") == "# existing\n"
 
     def test_report_command_with_no_history(self, runner, tmp_path, monkeypatch):
         monkeypatch.setenv("PATCHCOURT_HOME", str(tmp_path / "empty-home"))
@@ -325,7 +326,7 @@ class TestConfigRoundTrip:
         target = tmp_path / "repo"
         target.mkdir()
         runner.invoke(app, ["config", "--init", "--path", str(target)])
-        text = (target / ".patchcourt.toml").read_text()
+        text = (target / ".patchcourt.toml").read_text(encoding="utf-8")
         for line in text.splitlines():
             stripped = line.split("#", 1)[0]
             assert "= None" not in stripped
@@ -371,8 +372,8 @@ class TestIgnorePath:
                 "app.py",
             ],
         )
-        before = json.loads(baseline.read_text())
-        after = json.loads(filtered.read_text())
+        before = json.loads(baseline.read_text(encoding="utf-8"))
+        after = json.loads(filtered.read_text(encoding="utf-8"))
         assert before["findings"]
         assert all(f["file_path"] != "app.py" for f in after["findings"])
         assert len(after["findings"]) < len(before["findings"])
@@ -399,7 +400,7 @@ class TestIgnorePath:
                 "tests/",
             ],
         )
-        payload = json.loads(out.read_text())
+        payload = json.loads(out.read_text(encoding="utf-8"))
         assert all(not f["file_path"].startswith("tests/") for f in payload["findings"])
 
     def test_existing_config_ignores_are_preserved(self, runner, bad_repo, tmp_path):
@@ -423,5 +424,5 @@ class TestIgnorePath:
                 "app.py",
             ],
         )
-        payload = json.loads(out.read_text())
+        payload = json.loads(out.read_text(encoding="utf-8"))
         assert payload["findings"] is not None  # review still completes
