@@ -105,6 +105,10 @@ def run_command(
     if env_extra:
         env.update(env_extra)
 
+    # start_new_session detaches the child into its own process group so a
+    # timeout can kill its descendants too. It is POSIX-only; Windows has no
+    # equivalent through Popen, where proc.kill() is the fallback.
+    extra: dict[str, object] = {} if os.name == "nt" else {"start_new_session": True}
     proc = subprocess.Popen(
         [resolved, *argv[1:]],
         cwd=cwd,
@@ -112,7 +116,7 @@ def run_command(
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        start_new_session=True,
+        **extra,  # type: ignore[arg-type]
     )
     timed_out = False
     try:
@@ -120,8 +124,10 @@ def run_command(
     except subprocess.TimeoutExpired:
         timed_out = True
         try:
+            # killpg reaps the whole process group, but it is POSIX-only and
+            # start_new_session does not create a group on Windows.
             os.killpg(proc.pid, 9)
-        except (ProcessLookupError, PermissionError):
+        except (ProcessLookupError, PermissionError, AttributeError, OSError):
             proc.kill()
         out, err = proc.communicate()
 

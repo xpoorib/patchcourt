@@ -42,8 +42,24 @@ jobs:
           git config --global user.email "ci@patchcourt.invalid"
           git config --global user.name "PatchCourt CI"
           git config --global init.defaultBranch main
+      # The raw job log lives in blob storage that some networks cannot reach.
+      # A JUnit report plus workflow-command annotations makes the failing test
+      # names readable from the check run itself.
       - name: Test
-        run: pytest -q --cov=patchcourt --cov-report=term-missing
+        run: pytest -q --junitxml=junit.xml --cov=patchcourt --cov-report=term-missing
+      - name: Report failing tests
+        if: failure()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for path in glob.glob("junit.xml"):
+              for case in ET.parse(path).iter("testcase"):
+                  for bad in list(case.findall("failure")) + list(case.findall("error")):
+                      node = (case.get("classname") or "") + "::" + (case.get("name") or "")
+                      msg = (bad.get("message") or "").strip().splitlines()
+                      print(f"::error title={node}::{msg[0] if msg else 'failed'}")
+          PY
       - name: Coverage threshold
         run: |
           python - <<'PY'

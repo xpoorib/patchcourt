@@ -310,3 +310,34 @@ class TestWindowsExecutableResolution:
 
         with pytest.raises(CommandError, match="not permitted"):
             run_command(["badthing.exe", "--version"])
+
+
+class TestCommandTimeout:
+    """A timeout must be reported as a timeout on every platform.
+
+    `os.killpg` and `start_new_session` are POSIX-only; on Windows the
+    fallback path has to work or the tool crashes instead of reporting.
+    """
+
+    def test_timeout_is_reported_not_raised(self, tmp_path):
+        from patchcourt.utils.subproc import run_command
+
+        script = tmp_path / "slow.py"
+        script.write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
+        result = run_command(
+            ["python", str(script)],
+            timeout=0.4,
+        )
+        assert result.timed_out is True
+        assert result.ok is False
+
+    def test_posix_only_kill_apis_are_guarded(self):
+        """The timeout path must tolerate os.killpg being absent."""
+        import pathlib
+
+        src = pathlib.Path("patchcourt/utils/subproc.py").read_text(encoding="utf-8")
+        idx = src.index("os.killpg")
+        # The except clause that follows must cover AttributeError.
+        except_clause = src[idx : src.index("proc.kill()", idx)]
+        assert "AttributeError" in except_clause
+        assert 'os.name == "nt"' in src
