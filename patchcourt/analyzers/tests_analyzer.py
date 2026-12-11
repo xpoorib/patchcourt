@@ -76,7 +76,12 @@ def _module_imported_by_tests(module_path: str, context: ReviewContext) -> bool:
         stem = module_path.rsplit("/", 1)[-2] if "/" in module_path else stem
     if not stem:
         return False
-    pattern = re.compile(rf"^\s*(?:from\s+{re.escape(stem)}\b|import\s+{re.escape(stem)}\b)", re.M)
+    # Match the module as the *tail* of a dotted import too:
+    # `from patchcourt.analyzers.bugs import X` must count for `bugs.py`.
+    pattern = re.compile(
+        rf"^\s*(?:from\s+(?:[\w.]+\.)?{re.escape(stem)}\b|import\s+(?:[\w.]+\.)?{re.escape(stem)}\b)",
+        re.M,
+    )
     for test_path in context.test_inventory.files:
         if filename(test_path).rsplit(".", 1)[0].removeprefix("test_").removesuffix("_test") == stem:
             continue  # the test file itself is not evidence of coverage for its own module
@@ -101,11 +106,17 @@ def assess_coverage(context: ReviewContext) -> CoverageAssessment:
     def owned(change: FileChange) -> bool:
         stem = filename(change.path).rsplit(".", 1)[0]
         stem = stem.removeprefix("test_").removesuffix("_test")
+        # `patchcourt/analyzers/bugs.py` is covered by `tests/test_analyzers.py`
+        # in the overwhelmingly common mirror-layout convention: match the
+        # containing directory as well as the module name.
+        parent = change.path.rsplit("/", 1)[0].rsplit("/", 1)[-1] if "/" in change.path else ""
         for test_file in [t.path for t in tests]:
             if stem and stem in test_file:
                 return True
             test_stem = filename(test_file).rsplit(".", 1)[0]
             if stem and stem in test_stem:
+                return True
+            if parent and parent in test_file and stem[:4] and stem[:4] in test_stem:
                 return True
         # A changed test that imports the module is exercising it.
         if stem and re.search(rf"\b(?:from|import)\s+{re.escape(stem)}\b", changed_test_text):

@@ -4,8 +4,8 @@
     "name": "patchcourt",
     "version": "0.1.0"
   },
-  "id": "5abe0dc6a891",
-  "created_at": "2026-12-11T07:59:49.114200+00:00",
+  "id": "114abace2efc",
+  "created_at": "2026-12-11T08:11:46.322836+00:00",
   "repository": "unknown",
   "target": "diff file examples/defect-laden.patch",
   "base_ref": null,
@@ -69,7 +69,7 @@
       "injection": 2,
       "logic_error": 2,
       "test_gap": 2,
-      "auth": 1,
+      "bug": 1,
       "edge_case": 1,
       "secret_exposure": 1,
       "security": 1
@@ -80,7 +80,7 @@
       "security": 4,
       "test_engineer": 2
     },
-    "duration_ms": 18,
+    "duration_ms": 21,
     "ai_used": false,
     "tokens_used": 0
   },
@@ -95,7 +95,7 @@
       "concerns": [],
       "statement": "Examined 1 changed files (+60 lines) for defects, regressions and breaking changes. Filed 4 allegation(s). Key signals: pros-self-compare×1, bug-none×1, bug-self×1, bug-except×1.",
       "mode": "deterministic",
-      "duration_ms": 0
+      "duration_ms": 1
     },
     {
       "agent": "defender",
@@ -121,7 +121,7 @@
       "concerns": [],
       "statement": "Reviewed 1 files for injection, auth, data-handling and configuration risk. Confirmed 4 high-severity issue(s); 6 security finding(s) total. Secrets are referenced by kind and location only — values are never reproduced.",
       "mode": "deterministic",
-      "duration_ms": 0
+      "duration_ms": 1
     },
     {
       "agent": "test_engineer",
@@ -245,11 +245,11 @@
     {
       "finding_id": "sec-001",
       "challenger": "security",
-      "challenge": "Fail-open error handling in a guarded code path",
+      "challenge": "Exception handler discards the error silently",
       "defender_response": "No specific rebuttal filed",
       "outcome": "unresolved",
       "evidence_added": [
-        "except/catch block returns success"
+        "broad handler with a silent body"
       ]
     }
   ],
@@ -335,34 +335,34 @@
     },
     {
       "id": "sec-001",
-      "title": "Fail-open error handling in a guarded code path",
-      "category": "auth",
+      "title": "Exception handler discards the error silently",
+      "category": "bug",
       "severity": "HIGH",
-      "confidence": 0.35,
-      "effective_confidence": 0.28,
-      "description": "An exception handler returns success or `None` instead of failing closed. When the guard raises (token service down, malformed claim), access is granted instead of denied.",
+      "confidence": 0.75,
+      "effective_confidence": 0.6,
+      "description": "A broad handler swallows the exception without logging, re-raising or returning a failure value. When this path breaks in production there is no signal: no log line, no metric, no exception.",
       "file_path": "auth.py",
-      "line_start": 39,
+      "line_start": 42,
       "line_end": null,
-      "location": "auth.py:39",
+      "location": "auth.py:42",
       "evidence": [
         {
           "kind": "pattern_match",
-          "summary": "except/catch block returns success",
-          "detail": "exception: errors vanish without a trace.\"\"\"\n    try:\n        return a / b\n    except Exception:\n        pass\n\n\ndef fetch(url):\n    \"\"\"Command injection via os.system string concatenation.\"\"\"\n    return os.system(\"curl \" + url)\n\n\ndef is_empty(value):\n    \"\"\"Dead condition: an expression compared with itself.\"\"\"\n    if value == value:\n        return True",
+          "summary": "broad handler with a silent body",
+          "detail": "except Exception:\n        pass",
           "file_path": "auth.py",
-          "line_start": 39,
-          "source_ref": "security:fail-open"
+          "line_start": 42,
+          "source_ref": "security:silent-swallow"
         }
       ],
       "reviewer": "security",
       "counterarguments": [
         "Merged 0 duplicate report(s) from: security"
       ],
-      "recommendation": "Fail closed: deny access and log the failure.",
+      "recommendation": "Log at minimum, re-raise, or narrow the handler to the exception you can actually recover from.",
       "verification_status": "verified",
       "source": "deterministic",
-      "rule_id": "sec-fail-open",
+      "rule_id": "sec-silent-swallow",
       "tags": [
         "deduplicated"
       ]

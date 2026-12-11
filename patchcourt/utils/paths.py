@@ -71,6 +71,25 @@ _CONFIG_PATTERNS = (
     "*.json",
 )
 
+_DATA_PATTERNS = (
+    "*.csv",
+    "*.tsv",
+    "*.lock",
+    "*.snap",
+    "*.map",
+    "*.svg",
+    "*.txt",
+    "*.log",
+    "*.sql",
+    "*.proto",
+    "*.graphql",
+    "*.po",
+    "*.pot",
+    "fixtures/*",
+    "*.fixture",
+    "*.golden",
+)
+
 _LANGUAGE_BY_EXT: dict[str, str] = {
     ".py": "Python",
     ".pyi": "Python",
@@ -243,6 +262,12 @@ def is_docs_path(path: str) -> bool:
     if p.startswith(("docs/", "doc/")):
         return True
     return any(fnmatch.fnmatch(p, pat.lower()) for pat in _DOC_PATTERNS)
+
+
+def is_data_path(path: str) -> bool:
+    """True for content files that are neither code nor configuration."""
+    p = path.replace("\\", "/").lower()
+    return any(fnmatch.fnmatch(p, pat.lower()) for pat in _DATA_PATTERNS)
 
 
 def is_source_path(path: str) -> bool:

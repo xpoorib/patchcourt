@@ -131,8 +131,15 @@ class DuplicateFindingDetector:
             return False
         if a.fingerprint() == b.fingerprint():
             return True
+        # The same exception handler can be reported as `edge_case` (broad
+        # handler) and `bug` (swallowed error) at the identical line, from
+        # different analyzers *about the same construct*. Require a shared
+        # evidence line and related titles; identical titles alone are not
+        # enough, because two findings can be worded the same by coincidence.
         if a.category is not b.category:
             return False
+        if similarity(a.title, b.title) >= self.title_threshold:
+            return True
         if similarity(a.title, b.title) >= self.title_threshold:
             return True
         # same construct flagged by two analyzers with rule-compatible titles

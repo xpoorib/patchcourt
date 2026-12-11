@@ -28,6 +28,7 @@ htmlcov/
 
 # Local PatchCourt state and scratch space
 .sandbox/
+.patchcourt.toml.swp
 .patchcourt/
 *.db
 *.db-journal

@@ -52,6 +52,74 @@ _MUTATING_ITEM = re.compile(r"^\s*(?:self\.\w+|defaults?|cache|\w+)\s*\[\s*[^\]]
 _BROAD_KEYWORDS = re.compile(r"\b(?:password|passwd|secret|token|api_key|apikey|access_key|private_key)\b", re.I)
 _IMPORT_RE = re.compile(r"^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))")
 _RETURN_RAISE = re.compile(r"^\s*(?:return|raise)\b")
+#: A logical line that ends inside an open bracket or with a line continuation.
+_OPENERS = {"(": ")", "[": "]", "{": "}"}
+
+
+#: How many following lines to inspect for a guard on a looked-up value.
+_GUARD_WINDOW = 4
+
+
+def _guarded_afterward(variable: str, added: list[tuple[int, str]], index: int, *, window: int = _GUARD_WINDOW) -> bool:
+    """True when the next few lines check ``variable`` for a missing value.
+
+    ``existing = cache.get(key)`` immediately followed by ``if existing is None:``
+    is guarded code, not a defect. Flagging it wastes a reviewer's attention on
+    the exact pattern the tool recommends.
+    """
+    name = variable.strip()
+    if not name:
+        return False
+    guard = re.compile(
+        rf"\b{re.escape(name)}\b\s*(?:is\s+(?:not\s+)?(?:None|null)"
+        rf"|(?:==|!=)\s*(?:None|null)"
+        rf"|not\s+{re.escape(name)}\b)"
+        rf"|\bif\s+(?:not\s+)?{re.escape(name)}\b"
+    )
+    return any(guard.search(candidate) for _line_no, candidate in added[index + 1 : index + 1 + window])
+
+
+def _is_continuation(text: str) -> bool:
+    """True when ``text`` cannot be the end of a Python statement."""
+    depth: list[str] = []
+    in_string: str | None = None
+    escaped = False
+    for char in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == in_string:
+                in_string = None
+            continue
+        if char in "\"'":
+            in_string = char
+        elif char in _OPENERS:
+            depth.append(char)
+        elif char in _OPENERS.values():
+            if depth:
+                depth.pop()
+        elif char == "#":
+            break
+    return bool(depth) or text.rstrip().endswith("\\")
+
+
+#: Keywords that legitimately follow a return at the same block level.
+_BLOCK_KEYWORDS = (
+    "def ",
+    "class ",
+    "@",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for ",
+    "while ",
+    "if ",
+    "return",
+    "raise",
+)
 _BREAK_CASES = {"return", "raise", "break", "continue"}
 
 
@@ -64,6 +132,8 @@ class BugPatternAnalyzer(Analyzer):
         for change in context.included_files():
             if change.is_binary or change.is_deleted:
                 continue
+            if change.is_prose:
+                continue  # code-shaped text in docs is an example, not a defect
             if is_test_path(change.path) and change.language != "Python":
                 continue  # test heuristics live in the test engineer
             self._scan_file(context, change)
@@ -276,14 +346,18 @@ class BugPatternAnalyzer(Analyzer):
             line_no, text = added[i]
             if not _RETURN_RAISE.match(prev_text):
                 continue
+            # `return SomeClass(` continues on the next line; nothing is
+            # unreachable there. Only a *complete* statement terminates a block.
+            if _is_continuation(prev_text):
+                continue
             prev_indent = len(prev_text) - len(prev_text.lstrip())
             cur_indent = len(text) - len(text.lstrip())
             stripped = text.strip()
             if cur_indent < prev_indent or not stripped:
                 continue
-            if _RETURN_RAISE.match(text) or stripped.startswith(
-                ("def ", "class ", "@", "elif", "else", "except", "finally")
-            ):
+            if _RETURN_RAISE.match(text) or stripped.startswith(_BLOCK_KEYWORDS):
+                continue
+            if _is_continuation(text):
                 continue
             self.sink.add(
                 prefix="bug-unreachable",
@@ -315,7 +389,7 @@ class BugPatternAnalyzer(Analyzer):
     # Language-agnostic checks
     # ------------------------------------------------------------------
     def _universal_checks(self, change: FileChange, added: list[tuple[int, str]]) -> None:
-        for line_no, text in added:
+        for index, (line_no, text) in enumerate(added):
             stripped = text.strip()
             if not stripped or _is_comment(stripped):
                 continue
@@ -374,7 +448,12 @@ class BugPatternAnalyzer(Analyzer):
                 )
 
             match = _ASSIGN_FROM_CALL.match(text)
-            if match and "or " not in text and "if " not in text:
+            if (
+                match
+                and "or " not in text
+                and "if " not in text
+                and not _guarded_afterward(match.group(1), added, index)
+            ):
                 self.sink.add(
                     prefix="bug-none-guard",
                     title="Unchecked result of a potentially-missing lookup",

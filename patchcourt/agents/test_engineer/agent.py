@@ -98,6 +98,11 @@ class TestEngineerAgent(Agent):
             # still flag modules that changed with no test touched at all
             pass
         for change in assessment.uncovered_sources:
+            # Only behaviour-bearing code needs test coverage. YAML workflows,
+            # JSON manifests, TOML config and shell one-liners are not modules
+            # with testable units, and demanding a test for them is pure noise.
+            if not change.is_code:
+                continue
             added = change.added_locations()
             if not added:
                 continue

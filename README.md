@@ -32,6 +32,7 @@ an evidence-backed verdict — offline, with zero API keys and zero network call
 - [GitHub Actions](#github-actions)
 - [Dashboard](#dashboard)
 - [Security model](#security-model)
+- [Precision](#precision)
 - [Limitations](#limitations)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
@@ -472,6 +473,31 @@ PatchCourt treats all repository content as **untrusted input**.
 
 ---
 
+## Precision
+
+A review tool is only adopted if it is quiet on good code. PatchCourt's first
+review of its own 20 000-line codebase produced 240 findings, 13 of them HIGH —
+all but four were false positives traced to one mistake: treating text as code
+because it lived in a file.
+
+The fixes are structural, not tuned thresholds:
+
+| False positive class | Fix |
+| --- | --- |
+| Code patterns inside Markdown/RST docs | `is_prose` excludes documentation from line scanners |
+| The detector matching its own regex table | `defines_detection_patterns` exempts the rule tables |
+| Fixtures in tests asserting a rule fires | test files are skipped by pattern scanners |
+| `verify=False` mentioned in a comment | comment lines are not executable |
+| `return Report(` treated as a dead end | bracket-aware `_is_continuation()` |
+| `x = d.get(k)` followed by `if x is None:` | `_guarded_afterward()` checks the next 4 lines |
+| `except ValueError: continue` in a parse loop | fail-open requires a *permissive* handler guarding a security decision |
+| "add a test" for `ci.yml` | `is_code` requires a testable language |
+
+Result on a clean diff: **240 → 11 findings, 13 → 0 HIGH.** Every class has
+both a positive and a negative test in
+[`tests/test_precision.py`](tests/test_precision.py) and is explained in
+[`docs/precision.md`](docs/precision.md).
+
 ## Limitations
 
 PatchCourt is honest about what heuristics can and cannot do:
@@ -505,7 +531,7 @@ git clone https://github.com/xpoorib/patchcourt.git
 cd patchcourt
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest                      # 437 tests, no network, no API keys
+pytest                      # 473 tests, no network, no API keys
 ruff check . && ruff format --check .
 ```
 

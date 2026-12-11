@@ -260,8 +260,16 @@ class StaticCheckAnalyzer(Analyzer):
 
     def analyze(self, context: ReviewContext) -> None:
         for change in context.included_files():
+            if change.is_prose:
+                continue
+            # Test fixtures deliberately contain the patterns we flag; a test
+            # that asserts `verify=False` is detected must contain `verify=False`.
+            if change.is_test:
+                continue
             if change.is_binary or change.is_deleted:
                 continue
+            if change.defines_detection_patterns:
+                continue  # the rule table is the pattern, not a usage of it
             for line_no, text in change.added_locations():
                 stripped = text.strip()
                 if not stripped or stripped.startswith(("#", "//", "*", "<!--")):

@@ -19,6 +19,7 @@ code. All external AI calls are optional and fail soft.
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -64,6 +65,10 @@ from patchcourt.utils.logging import get_logger
 from patchcourt.utils.redaction import redact
 
 log = get_logger("pipeline")
+
+
+#: A git object id: abbreviated or full, lowercase hex.
+_SHA_RE = re.compile(r"[0-9a-f]{7,64}")
 
 
 @dataclass
@@ -535,7 +540,7 @@ class ReviewPipeline:
 def _is_sha(value: str | None) -> bool:
     if not value:
         return False
-    return bool(__import__("re").fullmatch(r"[0-9a-f]{7,64}", value.lower()))
+    return bool(_SHA_RE.fullmatch(value.lower()))
 
 
 def build_pr_changeset(pr_files: list[dict], commits: list[dict] | None = None) -> Changeset:

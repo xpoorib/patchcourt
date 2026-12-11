@@ -7,6 +7,7 @@ accidentally write. Tokens are never logged, and are scrubbed from error text.
 
 from __future__ import annotations
 
+import base64
 import os
 import re
 from dataclasses import dataclass
@@ -185,7 +186,7 @@ class GitHubClient:
         if isinstance(data, dict) and data.get("encoding") == "base64":
             content = data.get("content", "")
             try:
-                return __import__("base64").b64decode(content).decode("utf-8", errors="replace")
+                return base64.b64decode(content).decode("utf-8", errors="replace")
             except Exception:
                 return None
         return None

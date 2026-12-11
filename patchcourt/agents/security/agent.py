@@ -51,11 +51,37 @@ _SINK = re.compile(
     r"open\s*\(|send_file|render_template|redirect\s*\(|loads?\s*\(|pickle|yaml\.load|innerHTML"
 )
 _ADMIN_HINT = re.compile(r"(?:admin|superuser|staff|root)_?\w*", re.I)
-_FAIL_OPEN = re.compile(r"(?:except|catch)[^{]*[:{][^}]*(?:return\s+(?:True|None)|pass)", re.S)
+#: A security-relevant handler that *succeeds* when it should fail.
+#: An exception handler plus the first lines of its body. Anchoring on the
+#: body stops the match wandering into later code.
+_FAIL_OPEN = re.compile(
+    r"(?:except|catch)[^{]*[:{][ \t]*\n?"
+    r"(?P<body>(?:[ \t]+[^\n]*\n?){0,2})"
+)
+
+#: A handler body that is genuinely permissive (grants access or does nothing).
+_PERMISSIVE_BODY = re.compile(
+    r"^[ \t]*(?:return\s+(?:True|None)\b|(?<![\w.])pass\b)\s*$",
+    re.M,
+)
+#: A broad handler whose entire body is a bare `pass`.
+_BARE_SWALLOW = re.compile(
+    r"(?:except\s*(?:Exception|BaseException)?\s*(?:as\s+\w+)?\s*:|catch\s*\([^)]*\)\s*\{|catch\s*\w*\s*\{)"
+    r"[ \t]*(?:\n[ \t]*)?(?P<body>pass\b|[ \t]*\{\s*\}\s*)",
+)
+
+_AUTH_GUARD = re.compile(
+    r"(?:auth|token|session|login|permission|credential|jwt|oauth|verify|role)",
+    re.I,
+)
+
 _AUTH_CONTEXT = re.compile(
     r"(?:auth|token|permission|role|session|login|credential|jwt|oauth|api_key|admin|verify)",
     re.I,
 )
+#: Lines that are comments in any of the supported languages.
+_COMMENT_LINE = re.compile(r"^\s*(?:#|//|/\*|\*|<!--|--\s)")
+
 _PERMISSIVE = re.compile(
     r"(?:\b(?:allow_all|permit_all|disable_auth|skip_auth|trust_all)\s*=\s*(?:True|true|\"true\")\b"
     r"|\bverify\s*=\s*False\b)"
@@ -84,6 +110,7 @@ class SecurityReviewerAgent(Agent):
         findings += self._taint_flow(review, factory)
         findings += self._config_risk(review, factory)
         findings += self._fail_open(review, factory)
+        findings += self._silent_swallow(review, factory)
 
         concerns: list[str] = []
         if review.security_sensitive_files and not findings:
@@ -273,6 +300,12 @@ class SecurityReviewerAgent(Agent):
     def _config_risk(self, review, factory: FindingFactory) -> list[Finding]:
         findings: list[Finding] = []
         for change, line_no, text in review.iter_added():
+            if change.is_prose or change.is_test:
+                continue
+            # A comment can mention `verify=False` while the code is safe; only
+            # executable lines can disable a control.
+            if _COMMENT_LINE.match(text):
+                continue
             if _PERMISSIVE.search(text):
                 findings.append(
                     factory.make(
@@ -313,14 +346,70 @@ class SecurityReviewerAgent(Agent):
                 )
         return findings[:8]
 
+    def _silent_swallow(self, review, factory: FindingFactory) -> list[Finding]:
+        """A handler that swallows every exception with no trace at all.
+
+        Distinct from fail-open: nothing is *granted* here, but the failure
+        becomes invisible. That is a HIGH-severity observability and
+        correctness problem on any path, not only a security one.
+        """
+        findings: list[Finding] = []
+        for change in review.source_files:
+            if change.is_prose or change.is_test:
+                continue
+            text = change.added_text()
+            for match in _BARE_SWALLOW.finditer(text):
+                handler_line = text[: match.start()].count("\n") + 1
+                line_no = change.added_locations()[0][0] + handler_line - 1
+                findings.append(
+                    factory.make(
+                        title="Exception handler discards the error silently",
+                        category=Category.BUG,
+                        severity=Severity.HIGH,
+                        confidence=0.75,
+                        description=(
+                            "A broad handler swallows the exception without logging, re-raising "
+                            "or returning a failure value. When this path breaks in production "
+                            "there is no signal: no log line, no metric, no exception."
+                        ),
+                        recommendation=(
+                            "Log at minimum, re-raise, or narrow the handler to the exception "
+                            "you can actually recover from."
+                        ),
+                        evidence=[
+                            Evidence(
+                                kind=EvidenceKind.PATTERN_MATCH,
+                                summary="broad handler with a silent body",
+                                detail=match.group(0).strip()[:300],
+                                file_path=change.path,
+                                line_start=line_no,
+                                source_ref="security:silent-swallow",
+                            )
+                        ],
+                        file_path=change.path,
+                        line_start=line_no,
+                        status=FindingStatus.DISPUTED,
+                        rule_id="sec-silent-swallow",
+                    )
+                )
+        return findings[:8]
+
     def _fail_open(self, review, factory: FindingFactory) -> list[Finding]:
         findings: list[Finding] = []
         for change in review.source_files:
+            if change.is_prose or change.is_test:
+                continue
             text = change.added_text()
             match = _FAIL_OPEN.search(text)
             if not match:
                 continue
-            if not _AUTH_CONTEXT.search(text):
+            body = match.group("body") or ""
+            if not _PERMISSIVE_BODY.search(body):
+                continue  # logs, re-raises or returns a real value: not fail-open
+            # The handler must belong to a security decision, not to a parser
+            # or a reachability probe that happens to mention a token.
+            start = max(0, match.start() - 400)
+            if not _AUTH_GUARD.search(text[start : match.end()]):
                 continue
             offset = text[: match.start()].count("\n") + 1
             line_no = change.added_locations()[0][0] + offset - 1
@@ -339,7 +428,7 @@ class SecurityReviewerAgent(Agent):
                     evidence=[
                         Evidence(
                             kind=EvidenceKind.PATTERN_MATCH,
-                            summary="except/catch block returns success",
+                            summary="exception handler is permissive",
                             detail=match.group(0).strip()[:400],
                             file_path=change.path,
                             line_start=line_no,
@@ -352,4 +441,4 @@ class SecurityReviewerAgent(Agent):
                     rule_id="sec-fail-open",
                 )
             )
-        return findings[:5]
+        return findings[:8]

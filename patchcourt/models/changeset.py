@@ -103,6 +103,28 @@ class Hunk(BaseModel):
         return sum(1 for k, _ in self.lines if k is LineKind.REMOVED)
 
 
+#: Languages with structure a reviewer can reason about line by line.
+_CODE_LANGUAGES = frozenset(
+    {
+        "Python",
+        "JavaScript",
+        "TypeScript",
+        "Java",
+        "Go",
+        "Rust",
+        "Ruby",
+        "PHP",
+        "C",
+        "C++",
+        "C#",
+        "Kotlin",
+        "Scala",
+        "Swift",
+        "Shell",
+    }
+)
+
+
 class FileChange(BaseModel):
     """One changed file, with parsed hunks and convenience accessors."""
 
@@ -151,6 +173,43 @@ class FileChange(BaseModel):
         from patchcourt.utils.paths import is_test_path
 
         return is_test_path(self.path)
+
+    @property
+    def defines_detection_patterns(self) -> bool:
+        """True when the file *is* a scanner: its regexes are the patterns.
+
+        PatchCourt's own rule tables contain the exact text they search for.
+        Flagging them is technically true and practically useless — the match is
+        a pattern definition, not a usage.
+        """
+        normalized = self.path.replace("\\", "/")
+        return normalized.startswith("patchcourt/analyzers/") or normalized.startswith("patchcourt/utils/redaction")
+
+    @property
+    def is_prose(self) -> bool:
+        """True for human-readable docs, where code-shaped text is an example.
+
+        A fenced Python block in a README is documentation, not a defect. Rules
+        that scan line-by-line for code constructs must skip these files, or
+        every security guide in the repository reports itself.
+        """
+        return self.is_docs or self.language in {"Markdown", "reStructuredText", "AsciiDoc", "Text"}
+
+    @property
+    def is_code(self) -> bool:
+        """True when the file is source code a test could meaningfully cover.
+
+        Documentation, configuration, data formats and CI definitions are
+        excluded: they can carry defects, but "add a unit test" is not the
+        remedy for a workflow YAML change.
+        """
+        if self.is_docs or self.is_test:
+            return False
+        from patchcourt.utils.paths import is_config_path, is_data_path
+
+        if is_config_path(self.path) or is_data_path(self.path):
+            return False
+        return self.language in _CODE_LANGUAGES
 
     @property
     def is_docs(self) -> bool:
