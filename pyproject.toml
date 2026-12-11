@@ -1,0 +1,110 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "patchcourt"
+version = "0.1.0"
+description = "Adversarial multi-agent code review: prosecutors, defenders and judges for every patch."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+authors = [{ name = "PatchCourt Contributors" }]
+keywords = ["code-review", "adversarial", "multi-agent", "security", "pull-request", "static-analysis"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Security",
+  "Typing :: Typed",
+]
+dependencies = [
+  "typer>=0.12",
+  "rich>=13.7",
+  "pydantic>=2.6",
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.110", "uvicorn>=0.29"]
+security = ["bandit>=1.7"]
+dev = [
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "ruff>=0.4",
+  "mypy>=1.9",
+  "bandit>=1.7",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
+
+[project.scripts]
+patchcourt = "patchcourt.cli.app:main"
+
+[project.urls]
+Homepage = "https://github.com/xpoorib/patchcourt"
+Documentation = "https://github.com/xpoorib/patchcourt/tree/main/docs"
+Issues = "https://github.com/xpoorib/patchcourt/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["patchcourt"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+exclude = [".venv", "venv", "v", "env", "build", "dist", ".sandbox", ".tox", ".nox", "site-packages"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RET", "TID", "S", "RUF"]
+ignore = [
+  "S101",   # assert is fine in tests and invariants
+  "S603",   # subprocess use is audited and centralised
+  "S607",   # partial executable paths are resolved through shutil.which
+  "SIM105", # explicit try/except is clearer than contextlib.suppress here
+  "RUF001", # unicode punctuation inside docstrings is intentional
+  "RUF002", # em dashes in docstrings are intentional
+  "UP042",  # str + Enum mixin keeps JSON serialisation exact
+  "S105",   # "token_env"/"secret" style names are identifiers, not credentials
+  "S107",   # token_env defaults name an environment variable, not a secret
+  "S110",   # best-effort cleanup paths intentionally swallow and log upstream
+  "S112",   # invalid model output is dropped by design, counted in stats
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B011"]
+# Prompt text, pattern tables and rendered report templates read better as
+# single long lines than as artificially wrapped strings.
+"patchcourt/agents/prompts.py" = ["E501"]
+"patchcourt/utils/injection.py" = ["E501"]
+"patchcourt/analyzers/static.py" = ["E501"]
+
+[tool.bandit]
+# Bandit exits non-zero on ANY finding, so a gate that fails on structural
+# false positives gets disabled instead of fixed. Every skip below is a
+# reviewed, structural false positive — none suppresses a real code path.
+exclude_dirs = ["tests", ".venv", "patchcourt/api/static"]
+skips = [
+  "B101",  # assert: no asserts remain in library code paths
+  "B105",  # hardcoded_password_string: dict keys/values named *_token, *_key
+  "B112",  # try/except/continue: per-item isolation when parsing model output
+  "B404",  # subprocess import: the audited wrapper in utils/subproc.py
+  "B603",  # subprocess without shell: argv-only by design, never shell=True
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "slow: long-running tests",
+  "integration: tests that touch the local git binary",
+]
+filterwarnings = ["error::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["patchcourt"]
+omit = ["patchcourt/api/static/*"]

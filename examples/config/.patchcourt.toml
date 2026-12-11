@@ -1,0 +1,57 @@
+# PatchCourt repository configuration
+# Everything here is optional; defaults are shown.
+# Secrets are read from environment variables, never from this file.
+# AI API key variable: PATCHCOURT_AI_API_KEY
+
+[patchcourt.verdict]
+# Verdict policy
+reject_on_confirmed_critical         = true
+request_changes_on_confirmed_high    = true
+request_changes_on_confirmed_medium  = false
+block_on_unverified                  = false
+warn_on_unverified_high              = true
+warn_on_confirmed_low                = true
+inconclusive_when_unresolved_ratio   = 0.6
+inconclusive_min_findings            = 3
+approved_min_confidence              = 0.5
+inconclusive_unverified_severity     = "HIGH"
+ignore_categories                    = []
+
+[patchcourt.ai]
+# Optional AI providers
+enabled                              = false
+provider                             = "ollama"
+model                                = "qwen2.5-coder:7b"
+# base_url                           = (unset)
+api_key_env                          = "PATCHCOURT_AI_API_KEY"
+timeout_seconds                      = 60.0
+max_retries                          = 2
+max_tokens                           = 2048
+temperature                          = 0.1
+max_context_chars                    = 24000
+block_on_secret_leak                 = true
+send_file_contents                   = false
+
+[patchcourt.limits]
+# Resource guards
+max_files                            = 300
+max_diff_lines                       = 20000
+max_file_bytes                       = 512000
+git_timeout_seconds                  = 30
+analyzer_timeout_seconds             = 60
+max_findings                         = 500
+
+[patchcourt.github]
+# GitHub integration
+token_env                            = "GITHUB_TOKEN"
+api_url                              = "https://api.github.com"
+publish_comment                      = false
+publish_inline                       = false
+require_confirmation                 = true
+max_inline_comments                  = 20
+label                                = "patchcourt"
+
+[patchcourt]
+min_confidence = 0.3
+fail_on_severity = "HIGH"
+ignore_paths = ["*.lock", "package-lock.json", "poetry.lock", "yarn.lock", "*.min.js", "*.min.css", "*.svg", "*.png", "*.jpg", "*.jpeg", "*.gif", "*.ico", "*.pdf", "*.zip", "*.tar.gz", "vendor/**", "node_modules/**", ".venv/**", "dist/**", "build/**"]

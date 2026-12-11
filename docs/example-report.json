@@ -1,0 +1,663 @@
+{
+  "schema_version": "1.0",
+  "tool": {
+    "name": "patchcourt",
+    "version": "0.1.0"
+  },
+  "id": "114abace2efc",
+  "created_at": "2026-12-11T08:11:46.322836+00:00",
+  "repository": "unknown",
+  "target": "diff file examples/defect-laden.patch",
+  "base_ref": null,
+  "head_ref": null,
+  "head_sha": null,
+  "commits": [],
+  "files": [
+    "auth.py"
+  ],
+  "languages": {
+    "Python": 1
+  },
+  "verdict": {
+    "value": "CHANGES_REQUESTED",
+    "rationale": "High-severity issues were confirmed against evidence and require changes.",
+    "confidence": 0.75,
+    "blocking_findings": [
+      "shell-true-001",
+      "os-system-001",
+      "sec-secret-001",
+      "sec-001"
+    ],
+    "unresolved": [],
+    "recommended_actions": [
+      "Address the high-severity findings and add tests that would catch them."
+    ],
+    "rule_trace": [
+      "docket: 10 active finding(s) — CRITICAL=0, HIGH=4, MEDIUM=3, LOW=2, INFO=1; unverified/disputed=0",
+      "CHANGES rule: confirmed HIGH findings shell-true-001, os-system-001, sec-secret-001, sec-001"
+    ]
+  },
+  "status": "completed",
+  "summary": "🟠 CHANGES_REQUESTED · 10 finding(s) on the docket, 10 confirmed · 1 file(s) changed",
+  "ai": {
+    "enabled": false,
+    "provider": null,
+    "model": null
+  },
+  "stats": {
+    "diffs": {
+      "added": 60,
+      "removed": 0,
+      "files_changed": 1,
+      "files_added": 1,
+      "files_deleted": 0
+    },
+    "findings_total": 10,
+    "findings_verified": 10,
+    "findings_refuted": 0,
+    "findings_unverified": 0,
+    "findings_disputed": 0,
+    "findings_duplicate": 0,
+    "by_severity": {
+      "CRITICAL": 0,
+      "HIGH": 4,
+      "MEDIUM": 3,
+      "LOW": 2,
+      "INFO": 1
+    },
+    "by_category": {
+      "injection": 2,
+      "logic_error": 2,
+      "test_gap": 2,
+      "bug": 1,
+      "edge_case": 1,
+      "secret_exposure": 1,
+      "security": 1
+    },
+    "by_reviewer": {
+      "deterministic": 3,
+      "prosecutor": 1,
+      "security": 4,
+      "test_engineer": 2
+    },
+    "duration_ms": 21,
+    "ai_used": false,
+    "tokens_used": 0
+  },
+  "agents": [
+    {
+      "agent": "prosecutor",
+      "role": "Prosecutor",
+      "findings_filed": 3,
+      "findings_upheld": 3,
+      "findings_refuted": 0,
+      "findings_blocking": 0,
+      "concerns": [],
+      "statement": "Examined 1 changed files (+60 lines) for defects, regressions and breaking changes. Filed 4 allegation(s). Key signals: pros-self-compare×1, bug-none×1, bug-self×1, bug-except×1.",
+      "mode": "deterministic",
+      "duration_ms": 1
+    },
+    {
+      "agent": "defender",
+      "role": "Defender",
+      "findings_filed": 0,
+      "findings_upheld": 0,
+      "findings_refuted": 0,
+      "findings_blocking": 0,
+      "concerns": [
+        "2 allegation(s) could not be confirmed or refuted from the diff; they remain open questions for the Judge."
+      ],
+      "statement": "Evaluated 9 allegation(s) against the actual diff. Refuted 0 with concrete counter-evidence, judged 7 to be valid concerns, left 2 unproven. Independently filed 0 finding(s).",
+      "mode": "deterministic",
+      "duration_ms": 0
+    },
+    {
+      "agent": "security",
+      "role": "Security Reviewer",
+      "findings_filed": 5,
+      "findings_upheld": 5,
+      "findings_refuted": 0,
+      "findings_blocking": 4,
+      "concerns": [],
+      "statement": "Reviewed 1 files for injection, auth, data-handling and configuration risk. Confirmed 4 high-severity issue(s); 6 security finding(s) total. Secrets are referenced by kind and location only — values are never reproduced.",
+      "mode": "deterministic",
+      "duration_ms": 1
+    },
+    {
+      "agent": "test_engineer",
+      "role": "Test Engineer",
+      "findings_filed": 2,
+      "findings_upheld": 2,
+      "findings_refuted": 0,
+      "findings_blocking": 0,
+      "concerns": [
+        "1 source file(s) changed without a matching test file in this change.",
+        "No test files were modified at all in this change."
+      ],
+      "statement": "Inspected 0 changed test file(s) and the existing test inventory (0 known tests). Added branches in source: 3; without evident coverage: 3. Filed 2 coverage concern(s). No repository code was executed; conclusions are drawn from the diff only.",
+      "mode": "deterministic",
+      "duration_ms": 1
+    },
+    {
+      "agent": "judge",
+      "role": "Judge",
+      "findings_filed": 0,
+      "findings_upheld": 0,
+      "findings_refuted": 0,
+      "findings_blocking": 0,
+      "concerns": [],
+      "statement": "High-severity issues were confirmed against evidence and require changes.",
+      "mode": "deterministic",
+      "duration_ms": 0
+    }
+  ],
+  "cross_examination": [
+    {
+      "finding_id": "pros-001",
+      "challenger": "prosecutor",
+      "challenge": "Expression compared with itself",
+      "defender_response": "No specific rebuttal filed",
+      "outcome": "unresolved",
+      "evidence_added": [
+        "identical operands"
+      ]
+    },
+    {
+      "finding_id": "bug-none-001",
+      "challenger": "prosecutor",
+      "challenge": "Identity comparison uses `==` instead of `is`",
+      "defender_response": "No specific rebuttal filed",
+      "outcome": "upheld",
+      "evidence_added": [
+        "comparison against None literal"
+      ]
+    },
+    {
+      "finding_id": "bug-self-001",
+      "challenger": "prosecutor",
+      "challenge": "Value compared with itself",
+      "defender_response": "No specific rebuttal filed",
+      "outcome": "unresolved",
+      "evidence_added": [
+        "identical operands on both sides of comparison"
+      ]
+    },
+    {
+      "finding_id": "bug-except-001",
+      "challenger": "prosecutor",
+      "challenge": "Overly broad exception handling swallows failures",
+      "defender_response": "No specific rebuttal filed",
+      "outcome": "upheld",
+      "evidence_added": [
+        "broad except/catch added"
+      ]
+    },
+    {
+      "finding_id": "lang-security-area-001",
+      "challenger": "security",
+      "challenge": "Change touches security-sensitive code",
+      "defender_response": "No specific rebuttal filed",
+      "outcome": "upheld",
+      "evidence_added": [
+        "Security-sensitive files in the changeset"
+      ]
+    },
+    {
+      "finding_id": "shell-true-001",
+      "challenger": "security",
+      "challenge": "Subprocess called with `shell=True`",
+      "defender_response": "No specific rebuttal filed",
+      "outcome": "upheld",
+      "evidence_added": [
+        "rule static-shell-true matched"
+      ]
+    },
+    {
+      "finding_id": "os-system-001",
+      "challenger": "security",
+      "challenge": "Command execution via `os.system` / `os.popen`",
+      "defender_response": "No specific rebuttal filed",
+      "outcome": "upheld",
+      "evidence_added": [
+        "rule static-os-system matched"
+      ]
+    },
+    {
+      "finding_id": "sec-secret-001",
+      "challenger": "security",
+      "challenge": "Possible hardcoded secret: Stripe secret key",
+      "defender_response": "No specific rebuttal filed",
+      "outcome": "unresolved",
+      "evidence_added": [
+        "Stripe secret key pattern matched (value masked: sk_t[REDACTED])"
+      ]
+    },
+    {
+      "finding_id": "sec-secret-002",
+      "challenger": "security",
+      "challenge": "Possible hardcoded secret: hardcoded credential assignment",
+      "defender_response": "No specific rebuttal filed",
+      "outcome": "unresolved",
+      "evidence_added": [
+        "hardcoded credential assignment pattern matched (value masked: sk_t[REDACTED])"
+      ]
+    },
+    {
+      "finding_id": "sec-001",
+      "challenger": "security",
+      "challenge": "Exception handler discards the error silently",
+      "defender_response": "No specific rebuttal filed",
+      "outcome": "unresolved",
+      "evidence_added": [
+        "broad handler with a silent body"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "sec-secret-001",
+      "title": "Possible hardcoded secret: Stripe secret key",
+      "category": "secret_exposure",
+      "severity": "HIGH",
+      "confidence": 1.0,
+      "effective_confidence": 0.825,
+      "description": "An added line matches the signature of a Stripe secret key. Committed credentials are harvestable from history by anyone with repository access and remain valid after deletion from the tip. The value is deliberately masked in this report.\n\n_Corroborated by 3 independent reviewer(s); the highest severity and strongest evidence were retained._",
+      "file_path": "auth.py",
+      "line_start": 17,
+      "line_end": 17,
+      "location": "auth.py:17",
+      "evidence": [
+        {
+          "kind": "pattern_match",
+          "summary": "Stripe secret key pattern matched (value masked: sk_t[REDACTED])",
+          "detail": "matched at auth.py:17\nvalue: sk_t[REDACTED]",
+          "file_path": "auth.py",
+          "line_start": 17,
+          "source_ref": "secrets:stripe_key"
+        },
+        {
+          "kind": "pattern_match",
+          "summary": "hardcoded credential assignment pattern matched (value masked: sk_t[REDACTED])",
+          "detail": "matched at auth.py:17\nvalue: sk_t[REDACTED]",
+          "file_path": "auth.py",
+          "line_start": 17,
+          "source_ref": "secrets:generic_api_key"
+        }
+      ],
+      "reviewer": "security",
+      "counterarguments": [
+        "Merged 3 duplicate report(s) from: security"
+      ],
+      "recommendation": "Remove the value from the change, load it from the environment or a secret manager, and rotate the credential if it was ever pushed.",
+      "verification_status": "verified",
+      "source": "deterministic",
+      "rule_id": "sec-secret",
+      "tags": [
+        "deduplicated",
+        "secret",
+        "stripe_key"
+      ]
+    },
+    {
+      "id": "shell-true-001",
+      "title": "Subprocess called with `shell=True`",
+      "category": "injection",
+      "severity": "HIGH",
+      "confidence": 0.8500000000000001,
+      "effective_confidence": 0.85,
+      "description": "Passing `shell=True` hands the command string to `/bin/sh`. If any part of it is built from user input, an attacker can chain commands with `;`, `|` or `$()`.\n\n_Corroborated by 1 independent reviewer(s); the highest severity and strongest evidence were retained._",
+      "file_path": "auth.py",
+      "line_start": 35,
+      "line_end": 35,
+      "location": "auth.py:35",
+      "evidence": [
+        {
+          "kind": "static_analyzer",
+          "summary": "rule static-shell-true matched",
+          "detail": "return subprocess.run(cmd, shell=True)",
+          "file_path": "auth.py",
+          "line_start": 35,
+          "source_ref": "static:static-shell-true"
+        }
+      ],
+      "reviewer": "security",
+      "counterarguments": [
+        "Merged 1 duplicate report(s) from: security"
+      ],
+      "recommendation": "Use an argument list and `shell=False`; never interpolate untrusted values into commands.",
+      "verification_status": "verified",
+      "source": "deterministic",
+      "rule_id": "static-shell-true",
+      "tags": [
+        "deduplicated",
+        "static"
+      ]
+    },
+    {
+      "id": "sec-001",
+      "title": "Exception handler discards the error silently",
+      "category": "bug",
+      "severity": "HIGH",
+      "confidence": 0.75,
+      "effective_confidence": 0.6,
+      "description": "A broad handler swallows the exception without logging, re-raising or returning a failure value. When this path breaks in production there is no signal: no log line, no metric, no exception.",
+      "file_path": "auth.py",
+      "line_start": 42,
+      "line_end": null,
+      "location": "auth.py:42",
+      "evidence": [
+        {
+          "kind": "pattern_match",
+          "summary": "broad handler with a silent body",
+          "detail": "except Exception:\n        pass",
+          "file_path": "auth.py",
+          "line_start": 42,
+          "source_ref": "security:silent-swallow"
+        }
+      ],
+      "reviewer": "security",
+      "counterarguments": [
+        "Merged 0 duplicate report(s) from: security"
+      ],
+      "recommendation": "Log at minimum, re-raise, or narrow the handler to the exception you can actually recover from.",
+      "verification_status": "verified",
+      "source": "deterministic",
+      "rule_id": "sec-silent-swallow",
+      "tags": [
+        "deduplicated"
+      ]
+    },
+    {
+      "id": "os-system-001",
+      "title": "Command execution via `os.system` / `os.popen`",
+      "category": "injection",
+      "severity": "HIGH",
+      "confidence": 0.8,
+      "effective_confidence": 0.8,
+      "description": "`os.system` and friends always invoke a shell, so any dynamic content is a command injection risk and quoting is error-prone.\n\n_Corroborated by 1 independent reviewer(s); the highest severity and strongest evidence were retained._",
+      "file_path": "auth.py",
+      "line_start": 48,
+      "line_end": 48,
+      "location": "auth.py:48",
+      "evidence": [
+        {
+          "kind": "static_analyzer",
+          "summary": "rule static-os-system matched",
+          "detail": "return os.system(\"curl \" + url)",
+          "file_path": "auth.py",
+          "line_start": 48,
+          "source_ref": "static:static-os-system"
+        }
+      ],
+      "reviewer": "security",
+      "counterarguments": [
+        "Merged 1 duplicate report(s) from: security"
+      ],
+      "recommendation": "Replace with `subprocess.run([...])` and validate each argument.",
+      "verification_status": "verified",
+      "source": "deterministic",
+      "rule_id": "static-os-system",
+      "tags": [
+        "deduplicated",
+        "static"
+      ]
+    },
+    {
+      "id": "test-001",
+      "title": "No test change accompanies `auth.py`",
+      "category": "test_gap",
+      "severity": "MEDIUM",
+      "confidence": 0.65,
+      "effective_confidence": 0.634,
+      "description": "`auth.py` changes behaviour (+60/-0) but no test file referencing this module changed in the same patch. A defect introduced here would only surface in production.",
+      "file_path": "auth.py",
+      "line_start": 1,
+      "line_end": null,
+      "location": "auth.py:1",
+      "evidence": [
+        {
+          "kind": "diff_line",
+          "summary": "changed source without a test change",
+          "detail": "\"\"\"Deliberately vulnerable module — PatchCourt example material.",
+          "file_path": "auth.py",
+          "line_start": 1,
+          "source_ref": "test_engineer:analysis"
+        },
+        {
+          "kind": "test_gap",
+          "summary": "no test file for this module changed in the patch",
+          "detail": "changed test files: none",
+          "file_path": null,
+          "line_start": null,
+          "source_ref": "test_engineer:inventory"
+        }
+      ],
+      "reviewer": "test_engineer",
+      "counterarguments": [
+        "Merged 0 duplicate report(s) from: test_engineer"
+      ],
+      "recommendation": "Add or extend a test that exercises the modified behaviour of `auth.py`, including at least one failure path.",
+      "verification_status": "verified",
+      "source": "deterministic",
+      "rule_id": "test-missing",
+      "tags": [
+        "deduplicated"
+      ]
+    },
+    {
+      "id": "bug-except-001",
+      "title": "Overly broad exception handling swallows failures",
+      "category": "edge_case",
+      "severity": "MEDIUM",
+      "confidence": 0.7000000000000001,
+      "effective_confidence": 0.665,
+      "description": "A bare or `Exception`-wide handler catches programming errors as well as expected failures, hiding bugs and masking root causes. In async code it can also swallow cancellation.\n\n_Corroborated by 1 independent reviewer(s); the highest severity and strongest evidence were retained._",
+      "file_path": "auth.py",
+      "line_start": 42,
+      "line_end": 42,
+      "location": "auth.py:42",
+      "evidence": [
+        {
+          "kind": "diff_line",
+          "summary": "broad except/catch added",
+          "detail": "except Exception:",
+          "file_path": "auth.py",
+          "line_start": 42,
+          "source_ref": "bugs:broad-except"
+        }
+      ],
+      "reviewer": "deterministic",
+      "counterarguments": [
+        "Merged 1 duplicate report(s) from: deterministic, prosecutor"
+      ],
+      "recommendation": "Catch the specific exception types and log or re-raise the rest.",
+      "verification_status": "verified",
+      "source": "deterministic",
+      "rule_id": "bug-except",
+      "tags": [
+        "deduplicated"
+      ]
+    },
+    {
+      "id": "pros-001",
+      "title": "Expression compared with itself",
+      "category": "logic_error",
+      "severity": "MEDIUM",
+      "confidence": 0.6,
+      "effective_confidence": 0.585,
+      "description": "`if value == value:` compares `value` with itself. Unless this is a deliberate NaN check, the condition is constant and the branch is dead code.\n\n_Corroborated by 2 independent reviewer(s); the highest severity and strongest evidence were retained._",
+      "file_path": "auth.py",
+      "line_start": 53,
+      "line_end": null,
+      "location": "auth.py:53",
+      "evidence": [
+        {
+          "kind": "diff_line",
+          "summary": "identical operands",
+          "detail": "if value == value:",
+          "file_path": "auth.py",
+          "line_start": 53,
+          "source_ref": "prosecutor:analysis"
+        },
+        {
+          "kind": "pattern_match",
+          "summary": "identical operands on both sides of comparison",
+          "detail": "if value == value:",
+          "file_path": "auth.py",
+          "line_start": 53,
+          "source_ref": "bugs:self-compare"
+        }
+      ],
+      "reviewer": "prosecutor",
+      "counterarguments": [
+        "Merged 2 duplicate report(s) from: deterministic, prosecutor"
+      ],
+      "recommendation": "Compare against the intended second value or delete the branch.",
+      "verification_status": "verified",
+      "source": "deterministic",
+      "rule_id": "pros-self-compare",
+      "tags": [
+        "deduplicated"
+      ]
+    },
+    {
+      "id": "bug-none-001",
+      "title": "Identity comparison uses `==` instead of `is`",
+      "category": "logic_error",
+      "severity": "LOW",
+      "confidence": 0.9500000000000001,
+      "effective_confidence": 0.95,
+      "description": "`==` against `None` invokes `__eq__`, which user types may override to return a non-boolean or raise. PEP 8 requires `is None` / `is not None`.\n\n_Corroborated by 1 independent reviewer(s); the highest severity and strongest evidence were retained._",
+      "file_path": "auth.py",
+      "line_start": 28,
+      "line_end": 28,
+      "location": "auth.py:28",
+      "evidence": [
+        {
+          "kind": "static_analyzer",
+          "summary": "comparison against None literal",
+          "detail": "if cur.fetchone() == None:  # noqa: E711 - intentional bug",
+          "file_path": "auth.py",
+          "line_start": 28,
+          "source_ref": "bugs:ast"
+        }
+      ],
+      "reviewer": "deterministic",
+      "counterarguments": [
+        "Merged 1 duplicate report(s) from: deterministic, prosecutor"
+      ],
+      "recommendation": "Use `cur.fetchone() is None` / `cur.fetchone() is not None`.",
+      "verification_status": "verified",
+      "source": "deterministic",
+      "rule_id": "bug-none",
+      "tags": [
+        "deduplicated"
+      ]
+    },
+    {
+      "id": "test-002",
+      "title": "Added control-flow branches lack evident test coverage",
+      "category": "test_gap",
+      "severity": "LOW",
+      "confidence": 0.45,
+      "effective_confidence": 0.427,
+      "description": "The patch adds 3 branch statement(s), and the changed tests contain assertions for at most 0. Branches added without a test tend to carry the defects.",
+      "file_path": "auth.py",
+      "line_start": 28,
+      "line_end": null,
+      "location": "auth.py:28",
+      "evidence": [
+        {
+          "kind": "diff_line",
+          "summary": "new branch statement",
+          "detail": "if cur.fetchone() == None:  # noqa: E711 - intentional bug",
+          "file_path": "auth.py",
+          "line_start": 28,
+          "source_ref": "test_engineer:analysis"
+        }
+      ],
+      "reviewer": "test_engineer",
+      "counterarguments": [
+        "Merged 0 duplicate report(s) from: test_engineer"
+      ],
+      "recommendation": "Add tests that take each new branch, including the negative case.",
+      "verification_status": "verified",
+      "source": "deterministic",
+      "rule_id": "test-branches",
+      "tags": [
+        "deduplicated"
+      ]
+    },
+    {
+      "id": "lang-security-area-001",
+      "title": "Change touches security-sensitive code",
+      "category": "security",
+      "severity": "INFO",
+      "confidence": 0.8500000000000001,
+      "effective_confidence": 0.786,
+      "description": "Paths associated with authentication, authorization, input handling or cryptography were modified. These areas justify a slower, adversarial review even when the diff looks small.\n\n_Corroborated by 1 independent reviewer(s); the highest severity and strongest evidence were retained._",
+      "file_path": "auth.py",
+      "line_start": null,
+      "line_end": null,
+      "location": "auth.py",
+      "evidence": [
+        {
+          "kind": "repository_fact",
+          "summary": "Security-sensitive files in the changeset",
+          "detail": "auth.py",
+          "file_path": null,
+          "line_start": null,
+          "source_ref": "languages"
+        }
+      ],
+      "reviewer": "deterministic",
+      "counterarguments": [
+        "Merged 1 duplicate report(s) from: deterministic, security"
+      ],
+      "recommendation": "Request a reviewer with security context and check tests for abuse cases.",
+      "verification_status": "verified",
+      "source": "deterministic",
+      "rule_id": "lang-security-area",
+      "tags": [
+        "deduplicated",
+        "security"
+      ]
+    }
+  ],
+  "refuted_findings": [],
+  "duplicates_merged": 10,
+  "warnings": [],
+  "metadata": {
+    "analyzers": {
+      "languages": {
+        "findings": 1,
+        "duration_ms": 2,
+        "errors": []
+      },
+      "bugs": {
+        "findings": 3,
+        "duration_ms": 2,
+        "errors": []
+      },
+      "static": {
+        "findings": 2,
+        "duration_ms": 4,
+        "errors": []
+      },
+      "secrets": {
+        "findings": 2,
+        "duration_ms": 1,
+        "errors": []
+      },
+      "dependencies": {
+        "findings": 0,
+        "duration_ms": 0,
+        "errors": []
+      }
+    },
+    "rule_trace": [
+      "docket: 10 active finding(s) — CRITICAL=0, HIGH=4, MEDIUM=3, LOW=2, INFO=1; unverified/disputed=0",
+      "CHANGES rule: confirmed HIGH findings shell-true-001, os-system-001, sec-secret-001, sec-001"
+    ]
+  }
+}

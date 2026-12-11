@@ -1,0 +1,141 @@
+# Tests, lint and a self-review on every pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test · Python ${{ matrix.python }} · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13"]
+        include:
+          - os: macos-latest
+            python: "3.11"
+          - os: windows-latest
+            python: "3.11"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Configure git identity for repository-based tests
+        run: |
+          git config --global user.email "ci@patchcourt.invalid"
+          git config --global user.name "PatchCourt CI"
+          git config --global init.defaultBranch main
+      # The raw job log lives in blob storage that some networks cannot reach.
+      # A JUnit report plus workflow-command annotations makes the failing test
+      # names readable from the check run itself.
+      - name: Test
+        run: pytest -q --junitxml=junit.xml --cov=patchcourt --cov-report=term-missing
+      - name: Report failing tests
+        if: failure()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for path in glob.glob("junit.xml"):
+              for case in ET.parse(path).iter("testcase"):
+                  for bad in list(case.findall("failure")) + list(case.findall("error")):
+                      node = (case.get("classname") or "") + "::" + (case.get("name") or "")
+                      msg = (bad.get("message") or "").strip().splitlines()
+                      print(f"::error title={node}::{msg[0] if msg else 'failed'}")
+          PY
+      - name: Coverage threshold
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, subprocess, sys
+
+          # Go through the JSON report rather than `report --format=total`:
+          # the latter prints a human sentence instead of a number when it
+          # cannot find the data file, and parsing that raised instead of
+          # reporting a real coverage value.
+          proc = subprocess.run(
+              [sys.executable, "-m", "coverage", "json", "-o", "coverage.json", "--quiet"],
+              capture_output=True, text=True,
+          )
+          if proc.returncode != 0:
+              print(proc.stdout + proc.stderr)
+              sys.exit("coverage data missing — the test step did not record it")
+
+          total = json.load(open("coverage.json"))["totals"]["percent_covered"]
+          print(f"total coverage: {total:.2f}%")
+          # Keep the floor meaningful but not brittle.
+          sys.exit(0 if total >= 70 else 1)
+          PY
+
+  lint:
+    name: Lint · types · security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Ruff lint
+        run: ruff check .
+      - name: Ruff format
+        run: ruff format --check .
+      - name: Bandit
+        # Skips are documented in [tool.bandit] in pyproject.toml; each is a
+        # reviewed structural false positive, not a suppressed code path.
+        run: bandit -q -r patchcourt -c pyproject.toml -x patchcourt/api/static
+
+  self-review:
+    name: PatchCourt reviews itself
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+      - name: Dogfood
+        run: |
+          patchcourt review . \
+            --base "origin/${{ github.base_ref }}" \
+            --head HEAD \
+            --no-ai \
+            --format json \
+            --output patchcourt-self.json
+          # Informational: no --fail-on, so the job reports rather than blocks.
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: self-review
+          path: patchcourt-self.json
+          if-no-files-found: ignore

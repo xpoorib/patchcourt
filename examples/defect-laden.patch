@@ -1,0 +1,66 @@
+diff --git a/auth.py b/auth.py
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/auth.py
+@@ -0,0 +1,60 @@
++"""Deliberately vulnerable module — PatchCourt example material.
++
++Every defect below is intentional and exists so `patchcourt review` has
++something real to find. Do not copy any of this into working code.
++
++Run against this directory:
++
++    patchcourt review examples/defect-laden --no-ai
++"""
++
++import os
++import sqlite3
++import subprocess
++
++DB = "app.db"
++# A live-looking Stripe key. PatchCourt masks the value in every report.
++SECRET_KEY = "sk_test_FAKEFAKEFAKE_NOT_A_REAL_KEY_000000000"
++# Weak, hardcoded admin password.
++ADMIN_PASSWORD = "admin123"
++
++
++def login(username, password):
++    """SQL injection: caller input is interpolated straight into the query."""
++    conn = sqlite3.connect(DB)
++    cur = conn.cursor()
++    query = f"SELECT id FROM users WHERE name='{username}' AND pw='{password}'"
++    cur.execute(query)
++    if cur.fetchone() == None:  # noqa: E711 - intentional bug
++        return None
++    return True
++
++
++def run_report(cmd):
++    """Command injection: shell=True with an unrestricted command string."""
++    return subprocess.run(cmd, shell=True)
++
++
++def divide(a, b):
++    """Swallowed exception: errors vanish without a trace."""
++    try:
++        return a / b
++    except Exception:
++        pass
++
++
++def fetch(url):
++    """Command injection via os.system string concatenation."""
++    return os.system("curl " + url)
++
++
++def is_empty(value):
++    """Dead condition: an expression compared with itself."""
++    if value == value:
++        return True
++    return False
++
++
++def load_config(path):
++    """Path handling with no validation of the caller-supplied path."""
++    return open(path).read()  # noqa: SIM115 - example only

@@ -1,0 +1,48 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+wheels/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.benchmarks/
+
+# Local PatchCourt state and scratch space
+.sandbox/
+.patchcourt.toml.swp
+.patchcourt/
+*.db
+*.db-journal
+*.sqlite3
+
+# Reports produced by local runs
+patchcourt-report.md
+patchcourt-self.json
+report.json
+report.md
+
+# Editors and OS files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
