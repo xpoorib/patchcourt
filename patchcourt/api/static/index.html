@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PatchCourt — Review Dashboard</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel-2: #1c2129; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff;
+    --critical: #ff6b6b; --high: #ff9f45; --medium: #e3b341; --low: #58a6ff; --info: #8b949e;
+    --approved: #3fb950; --warn: #d29922; --changes: #db6d28; --rejected: #f85149; --inconclusive: #bc8cff;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 16px; padding: 14px 24px;
+    border-bottom: 1px solid var(--border); background: var(--panel); position: sticky; top: 0; z-index: 5;
+  }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: .2px; }
+  header .badge { font-size: 11px; color: var(--muted); border: 1px solid var(--border); padding: 2px 8px; border-radius: 999px; }
+  header .spacer { flex: 1; }
+  main { display: grid; grid-template-columns: 340px 1fr; min-height: calc(100vh - 57px); }
+  aside { border-right: 1px solid var(--border); overflow-y: auto; max-height: calc(100vh - 57px); }
+  .aside-head { padding: 12px 16px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  .review-item { padding: 12px 16px; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .review-item:hover { background: var(--panel-2); }
+  .review-item.active { background: var(--panel-2); border-left: 3px solid var(--accent); }
+  .review-item .row1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .review-item .target { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .review-item .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  section.content { padding: 22px 28px; overflow-y: auto; max-height: calc(100vh - 57px); }
+  .verdict {
+    display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px;
+    border-radius: 999px; font-weight: 700; font-size: 12px; letter-spacing: .04em;
+  }
+  .v-APPROVED { background: rgba(63,185,80,.15); color: var(--approved); }
+  .v-APPROVED_WITH_WARNINGS { background: rgba(210,153,34,.15); color: var(--warn); }
+  .v-CHANGES_REQUESTED { background: rgba(219,109,40,.15); color: var(--changes); }
+  .v-REJECTED { background: rgba(248,81,73,.15); color: var(--rejected); }
+  .v-INCONCLUSIVE { background: rgba(188,140,255,.15); color: var(--inconclusive); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 18px 0 22px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .card .k { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .07em; }
+  .card .v { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 26px 0 10px; }
+  .rationale { background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 14px 16px; }
+  .finding { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+  .finding summary { padding: 12px 16px; cursor: pointer; display: flex; gap: 10px; align-items: center; list-style: none; }
+  .finding summary::-webkit-details-marker { display: none; }
+  .finding[open] summary { border-bottom: 1px solid var(--border); }
+  .sev { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 4px; letter-spacing: .06em; }
+  .sev-CRITICAL { background: rgba(255,107,107,.18); color: var(--critical); }
+  .sev-HIGH { background: rgba(255,159,69,.18); color: var(--high); }
+  .sev-MEDIUM { background: rgba(227,179,65,.16); color: var(--medium); }
+  .sev-LOW { background: rgba(88,166,255,.16); color: var(--low); }
+  .sev-INFO { background: rgba(139,148,158,.16); color: var(--info); }
+  .f-title { flex: 1; font-weight: 600; }
+  .f-loc { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+  .f-body { padding: 14px 16px; }
+  .f-body p { margin: 0 0 10px; }
+  .pill { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); margin-right: 6px; }
+  pre { background: #0b0f14; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: var(--mono); font-size: 12px; }
+  code { font-family: var(--mono); font-size: 12px; }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+  .trace { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: pre-wrap; }
+  .agents { display: grid; gap: 10px; }
+  .agent { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+  .agent .name { font-weight: 700; }
+  .agent .stmt { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  button { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; cursor: pointer; font: inherit; }
+  button:hover { border-color: var(--accent); }
+  .bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; margin-top: 8px; }
+  .bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--approved)); }
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; }
+    aside { max-height: 40vh; border-right: none; border-bottom: 1px solid var(--border); }
+    section.content { max-height: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏛️ PatchCourt</h1>
+  <span class="badge" id="status">connecting…</span>
+  <span class="spacer"></span>
+  <button id="refresh">Refresh</button>
+</header>
+<main>
+  <aside>
+    <div class="aside-head">Review history</div>
+    <div id="list"><div class="empty">Loading…</div></div>
+  </aside>
+  <section class="content" id="detail">
+    <div class="empty">Select a review from the list.</div>
+  </section>
+</main>
+
+<script>
+const api = (path) => fetch(`/api${path}`).then(r => {
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+  return r.json();
+});
+
+let activeId = null;
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+const pct = (x) => `${Math.round((x || 0) * 100)}%`;
+
+async function loadHealth() {
+  try {
+    const h = await api('/health');
+    document.getElementById('status').textContent = `v${h.version} · AI ${h.ai_enabled ? 'on' : 'off'}`;
+  } catch {
+    document.getElementById('status').textContent = 'API unreachable';
+  }
+}
+
+async function loadList() {
+  const list = document.getElementById('list');
+  try {
+    const reviews = await api('/reviews?limit=60');
+    if (!reviews.length) {
+      list.innerHTML = '<div class="empty">No reviews yet.<br><code>patchcourt review .</code></div>';
+      return;
+    }
+    list.innerHTML = reviews.map(r => `
+      <div class="review-item ${r.id === activeId ? 'active' : ''}" data-id="${esc(r.id)}">
+        <div class="row1">
+          <span class="target">${esc(r.target || r.repository)}</span>
+          <span class="verdict v-${esc(r.verdict)}">${esc(r.verdict.replace(/_/g, ' '))}</span>
+        </div>
+        <div class="meta">${esc(r.repository)} · ${esc(r.created_at.slice(0, 16).replace('T', ' '))}
+          · ${r.findings_confirmed}/${r.findings_total} findings</div>
+      </div>`).join('');
+    list.querySelectorAll('.review-item').forEach(el => {
+      el.addEventListener('click', () => selectReview(el.dataset.id));
+    });
+  } catch (e) {
+    list.innerHTML = `<div class="empty">Could not load reviews: ${esc(e.message)}</div>`;
+  }
+}
+
+async function selectReview(id) {
+  activeId = id;
+  loadList();
+  const detail = document.getElementById('detail');
+  try {
+    const review = await api(`/reviews/${encodeURIComponent(id)}`);
+    detail.innerHTML = renderReview(review);
+  } catch (e) {
+    detail.innerHTML = `<div class="empty">Could not load review: ${esc(e.message)}</div>`;
+  }
+}
+
+function renderReview(review) {
+  const p = review.payload || {};
+  const verdict = p.verdict || {};
+  const stats = p.stats || {};
+  const diffs = stats.diffs || {};
+  const findings = (p.findings || []).slice();
+  const refuted = p.refuted_findings || [];
+  const order = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3, INFO: 4 };
+  findings.sort((a, b) => (order[a.severity] - order[b.severity]) || String(a.id).localeCompare(b.id));
+
+  const cards = [
+    ['Verdict', `<span class="verdict v-${esc(verdict.value || review.verdict)}">${esc((verdict.value || review.verdict || '').replace(/_/g, ' '))}</span>`],
+    ['Confirmed findings', stats.findings_verified ?? review.findings_confirmed],
+    ['Unverified', stats.findings_unverified ?? 0],
+    ['Refuted', stats.findings_refuted ?? refuted.length],
+    ['Files changed', diffs.files_changed ?? review.files_changed],
+    ['Lines', `+${diffs.added ?? 0} / −${diffs.removed ?? 0}`],
+    ['Duration', `${stats.duration_ms ?? review.duration_ms} ms`],
+    ['AI', p.ai?.enabled ? `${esc(p.ai.provider || '')} / ${esc(p.ai.model || '')}` : 'deterministic'],
+  ].map(([k, v]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+
+  const findingsHtml = findings.length ? findings.map(renderFinding).join('') :
+    '<div class="empty">No findings survived validation.</div>';
+
+  const refutedHtml = refuted.length ? `
+    <h2>Withdrawn allegations (${refuted.length})</h2>
+    ${refuted.map(f => `<div class="finding"><summary style="padding:10px 16px;display:flex;gap:10px;align-items:center;">
+      <span class="sev sev-INFO">REFUTED</span>
+      <span class="f-title">${esc(f.title)}</span>
+      <span class="f-loc">${esc(f.file_path || '')}${f.line_start ? ':' + f.line_start : ''}</span>
+    </summary></div>`).join('')}` : '';
+
+  const agentsHtml = (p.agents || []).map(a => `
+    <div class="agent">
+      <div class="name">${esc(a.role)} <span class="pill">${esc(a.mode)}</span>
+        <span class="pill">${a.findings_filed} filed</span></div>
+      <div class="stmt">${esc(a.statement || '')}</div>
+    </div>`).join('');
+
+  return `
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <h2 style="margin:0;color:var(--text);text-transform:none;letter-spacing:0;font-size:18px;">
+        ${esc(p.target || review.target)}</h2>
+      <span class="pill">${esc(review.repository)}</span>
+      <span class="pill">review ${esc(review.id)}</span>
+      ${p.head_sha ? `<span class="pill">${esc(String(p.head_sha).slice(0, 10))}</span>` : ''}
+    </div>
+    <div class="cards">${cards}</div>
+    <div class="rationale">
+      <strong>Judge's rationale.</strong> ${esc(verdict.rationale || '')}
+      ${verdict.recommended_actions?.length ? '<ul>' + verdict.recommended_actions.map(a => `<li>${esc(a)}</li>`).join('') + '</ul>' : ''}
+    </div>
+    <h2>Findings</h2>
+    ${findingsHtml}
+    ${refutedHtml}
+    <h2>Reviewers</h2>
+    <div class="agents">${agentsHtml || '<div class="empty">No reviewer data.</div>'}</div>
+    <h2>Rule trace</h2>
+    <div class="trace">${esc((verdict.rule_trace || []).join('\n'))}</div>
+  `;
+}
+
+function renderFinding(f) {
+  const evidence = (f.evidence || []).map(e => `
+    <div style="margin:8px 0;">
+      <span class="pill">${esc(e.kind)}</span> ${esc(e.summary)}
+      ${e.detail ? `<pre>${esc(e.detail)}</pre>` : ''}
+    </div>`).join('');
+  const counters = (f.counterarguments || []).map(c => `<li>${esc(c)}</li>`).join('');
+  return `
+  <details class="finding">
+    <summary>
+      <span class="sev sev-${esc(f.severity)}">${esc(f.severity)}</span>
+      <span class="f-title">${esc(f.title)}</span>
+      <span class="f-loc">${esc(f.file_path || '')}${f.line_start ? ':' + f.line_start : ''}</span>
+      <span class="pill">${esc(f.verification_status)}</span>
+      <span class="pill">conf ${pct(f.effective_confidence ?? f.confidence)}</span>
+    </summary>
+    <div class="f-body">
+      <p>${esc(f.description)}</p>
+      <div><span class="pill">${esc(f.category)}</span>
+        <span class="pill">${esc(f.reviewer)}</span>
+        <span class="pill">${esc(f.source)}</span>
+        ${f.rule_id ? `<span class="pill">${esc(f.rule_id)}</span>` : ''}</div>
+      <h2 style="margin-top:16px;">Evidence</h2>${evidence || '<div class="empty">n/a</div>'}
+      ${counters ? `<h2>Counterarguments</h2><ul>${counters}</ul>` : ''}
+      <p style="margin-top:12px;"><strong>Recommendation:</strong> ${esc(f.recommendation)}</p>
+    </div>
+  </details>`;
+}
+
+document.getElementById('refresh').addEventListener('click', () => { loadHealth(); loadList(); });
+loadHealth();
+loadList();
+setInterval(() => { if (document.visibilityState === 'visible') loadList(); }, 30000);
+</script>
+</body>
+</html>

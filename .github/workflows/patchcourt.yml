@@ -1,0 +1,74 @@
+# PatchCourt CI gate.
+#
+# Deterministic mode: no API key, no network egress beyond pip.
+# Fails the job when a confirmed finding reaches HIGH.
+name: PatchCourt
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: patchcourt-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Adversarial review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          # PatchCourt diffs against a base ref, so history must be present.
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install PatchCourt
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+
+      - name: Review the change
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            patchcourt review . \
+              --base "origin/${{ github.base_ref }}" \
+              --head HEAD \
+              --no-ai \
+              --format markdown \
+              --output patchcourt-report.md \
+              --fail-on HIGH
+          else
+            patchcourt review . \
+              --commit HEAD \
+              --no-ai \
+              --format markdown \
+              --output patchcourt-report.md \
+              --fail-on HIGH
+          fi
+
+      - name: Publish report to the job summary
+        if: always()
+        run: |
+          if [ -f patchcourt-report.md ]; then
+            cat patchcourt-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: patchcourt-report
+          path: patchcourt-report.md
+          if-no-files-found: ignore
