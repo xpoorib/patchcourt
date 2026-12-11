@@ -39,6 +39,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install .
 
+      # This repository contains PatchCourt's own demo material: a deliberately
+      # vulnerable example patch and a quickstart script that commits a fake
+      # key on purpose. Those files are findings by design, so they are ignored
+      # here — otherwise the demo would fail its own gate and teach users to
+      # bypass it. Everything else in the repo is held to --fail-on HIGH.
       - name: Review the change
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
@@ -48,6 +53,7 @@ jobs:
               --no-ai \
               --format markdown \
               --output patchcourt-report.md \
+              --ignore-path examples/ \
               --fail-on HIGH
           else
             patchcourt review . \
@@ -55,6 +61,7 @@ jobs:
               --no-ai \
               --format markdown \
               --output patchcourt-report.md \
+              --ignore-path examples/ \
               --fail-on HIGH
           fi
 

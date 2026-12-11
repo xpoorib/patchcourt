@@ -76,7 +76,9 @@ jobs:
       - name: Ruff format
         run: ruff format --check .
       - name: Bandit
-        run: bandit -q -r patchcourt -x patchcourt/api/static
+        # Skips are documented in [tool.bandit] in pyproject.toml; each is a
+        # reviewed structural false positive, not a suppressed code path.
+        run: bandit -q -r patchcourt -c pyproject.toml -x patchcourt/api/static
 
   self-review:
     name: PatchCourt reviews itself

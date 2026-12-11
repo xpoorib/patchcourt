@@ -83,6 +83,19 @@ ignore = [
 "patchcourt/utils/injection.py" = ["E501"]
 "patchcourt/analyzers/static.py" = ["E501"]
 
+[tool.bandit]
+# Bandit exits non-zero on ANY finding, so a gate that fails on structural
+# false positives gets disabled instead of fixed. Every skip below is a
+# reviewed, structural false positive — none suppresses a real code path.
+exclude_dirs = ["tests", ".venv", "patchcourt/api/static"]
+skips = [
+  "B101",  # assert: no asserts remain in library code paths
+  "B105",  # hardcoded_password_string: dict keys/values named *_token, *_key
+  "B112",  # try/except/continue: per-item isolation when parsing model output
+  "B404",  # subprocess import: the audited wrapper in utils/subproc.py
+  "B603",  # subprocess without shell: argv-only by design, never shell=True
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"

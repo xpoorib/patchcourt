@@ -329,14 +329,23 @@ def is_ignored(path: str, patterns: list[str] | tuple[str, ...]) -> bool:
         pat = pattern.strip()
         if not pat or pat.startswith("#"):
             continue
+        # `dir/`, `dir/**` and `dir` are the same intent: everything under dir.
+        if pat.endswith("/"):
+            pat = pat + "**"
         if pat.endswith("/**"):
             prefix = pat[:-3]
             if p == prefix or p.startswith(prefix + "/"):
                 return True
+            continue
         if fnmatch.fnmatch(p, pat) or fnmatch.fnmatch(filename(p), pat):
             return True
-        if "/" not in pat and fnmatch.fnmatch(p, "*/" + pat):
-            return True
+        if "/" not in pat:
+            if fnmatch.fnmatch(p, "*/" + pat):
+                return True
+            # A bare name that matches a path segment is a directory or file
+            # reference: `examples` covers `examples/x.py`.
+            if pat in p.split("/"):
+                return True
     return False
 
 

@@ -174,6 +174,7 @@ patchcourt review . --base origin/main --format json --output report.json --fail
 | `--format, -f FMT` | `terminal` (default), `markdown`, `json`. |
 | `--fail-on LEVEL` | Fail if a *confirmed* finding reaches this severity. |
 | `--config PATH` | Use an explicit config file. |
+| `--ignore-path GLOB` | Skip matching paths (repeatable). Directory forms `dir/`, `dir/**` and `dir` are equivalent. |
 | `--no-history` | Do not persist this review. |
 | `--verbose` / `--quiet` | More or less terminal detail. |
 
@@ -531,7 +532,7 @@ git clone https://github.com/xpoorib/patchcourt.git
 cd patchcourt
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest                      # 473 tests, no network, no API keys
+pytest                      # 485 tests, no network, no API keys
 ruff check . && ruff format --check .
 ```
 

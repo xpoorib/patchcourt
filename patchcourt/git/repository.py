@@ -181,7 +181,8 @@ class GitRepository:
         """Resolve a revision to a full commit SHA (raises if unknown)."""
         spec = RevisionSpec.parse(revision)
         target = spec.head if spec.is_range else spec.raw
-        assert target is not None
+        if target is None:
+            raise GitError(f"could not interpret revision: {revision!r}")
         if target in self._rev_cache:
             return self._rev_cache[target]
         if _SHA_RE.match(target) and len(target) >= 40:

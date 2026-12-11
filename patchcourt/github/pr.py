@@ -70,9 +70,14 @@ class PullRequestReviewer:
             parsed = parse_repo_slug(remote.stdout.strip())
             if parsed:
                 return parsed
-        except Exception:
-            pass
-        raise GitHubError("could not determine repository — pass --repo owner/name")
+        except Exception as exc:
+            # Keep the cause: "could not determine repository" alone hides a
+            # missing remote, a permissions problem or a broken git install.
+            log.debug("origin remote lookup failed: %s", exc)
+        raise GitHubError(
+            "could not determine repository — pass --repo owner/name, or run inside "
+            "a checkout whose `origin` remote points at a supported host"
+        )
 
     def _repo_config(self, owner: str, repo: str, ref: str) -> RepositoryConfig:
         """Repository-level configuration from ``.patchcourt.toml`` in the PR head."""

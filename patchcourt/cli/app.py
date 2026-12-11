@@ -97,6 +97,13 @@ def review(
     fail_on: Annotated[
         str | None, typer.Option("--fail-on", help="Exit non-zero if a confirmed finding reaches this severity.")
     ] = None,
+    ignore_path: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--ignore-path",
+            help="Skip paths matching this glob (repeatable). Overrides config ignore_paths.",
+        ),
+    ] = None,
     config_file: Annotated[str | None, typer.Option("--config", help="Explicit config file.")] = None,
     no_history: Annotated[bool, typer.Option("--no-history", help="Do not persist this review.")] = False,
 ) -> None:
@@ -114,6 +121,10 @@ def review(
     except ConfigError as exc:
         console.print(f"[red]Configuration error:[/red] {exc}")
         raise typer.Exit(ExitCode.USAGE) from exc
+
+    if ignore_path:
+        # CLI flags win over the config file, matching documented precedence.
+        config = config.model_copy(update={"ignore_paths": [*config.ignore_paths, *ignore_path]})
 
     review_config = _review_config(config, no_ai=no_ai, provider=provider, model=model)
     ai_client = None
@@ -183,6 +194,10 @@ def github_review(
     output: Annotated[str | None, typer.Option("--output", "-o")] = None,
     fmt: Annotated[str, typer.Option("--format", "-f", help="terminal|markdown|json.")] = "terminal",
     fail_on: Annotated[str | None, typer.Option("--fail-on")] = None,
+    ignore_path: Annotated[
+        list[str] | None,
+        typer.Option("--ignore-path", help="Skip paths matching this glob (repeatable)."),
+    ] = None,
 ) -> None:
     """Fetch a GitHub pull request, review it, optionally publish the result."""
     console = _console()
@@ -200,6 +215,10 @@ def github_review(
     except ConfigError as exc:
         console.print(f"[red]Configuration error:[/red] {exc}")
         raise typer.Exit(ExitCode.USAGE) from exc
+    if ignore_path:
+        # CLI flags win over the config file, matching documented precedence.
+        config = config.model_copy(update={"ignore_paths": [*config.ignore_paths, *ignore_path]})
+
     review_config = _review_config(config, no_ai=no_ai, provider=provider, model=model)
     ai_client = None
     if review_config.use_ai:
@@ -268,7 +287,9 @@ def report(
                 console.print("[yellow]No reviews stored yet. Run `patchcourt review .` first.[/yellow]")
                 raise typer.Exit(ExitCode.USAGE)
             payload = store.get(recent[0].id)
-            assert payload is not None
+            if payload is None:
+                console.print("[red]Stored review could not be read.[/red]")
+                raise typer.Exit(ExitCode.INTERNAL)
 
     fmt = fmt.lower()
     if fmt == "json":

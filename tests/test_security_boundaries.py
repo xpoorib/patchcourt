@@ -264,3 +264,49 @@ class TestRedactionCoverage:
         src = "key = sk_test_FAKEFAKEFAKE_NOT_A_REAL_KEY_000000000"
         once = redact(src)
         assert redact(once) == once
+
+
+class TestIgnoreGlobSemantics:
+    @pytest.mark.parametrize(
+        "path,pattern",
+        [
+            ("examples/quickstart.sh", "examples/"),
+            ("examples/deep/nested/file.py", "examples/"),
+            ("examples/x.py", "examples/**"),
+            ("examples/x.py", "examples"),
+            ("vendor/lib/a.js", "vendor/**"),
+        ],
+    )
+    def test_directory_forms_match_their_contents(self, path, pattern):
+        from patchcourt.utils.paths import is_ignored
+
+        assert is_ignored(path, [pattern])
+
+    @pytest.mark.parametrize(
+        "path,pattern",
+        [
+            ("patchcourt/core/x.py", "examples/"),
+            ("src/examples_helper.py", "examples/"),
+        ],
+    )
+    def test_directory_patterns_do_not_over_match(self, path, pattern):
+        from patchcourt.utils.paths import is_ignored
+
+        assert not is_ignored(path, [pattern])
+
+
+class TestWindowsExecutableResolution:
+    """Windows resolves `git` to `git.exe`; the allowlist must accept it."""
+
+    def test_exe_suffix_is_normalised(self):
+        from patchcourt.utils.subproc import ALLOWED_EXECUTABLES, _executable_name
+
+        for raw in ("git.exe", "GIT.EXE", "/usr/bin/git", "C:\\Program Files\\Git\\git.exe"):
+            assert _executable_name(raw) == "git"
+        assert "git" in ALLOWED_EXECUTABLES
+
+    def test_non_allowlisted_exe_still_rejected(self):
+        from patchcourt.utils.subproc import CommandError, run_command
+
+        with pytest.raises(CommandError, match="not permitted"):
+            run_command(["badthing.exe", "--version"])

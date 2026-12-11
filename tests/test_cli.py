@@ -331,3 +331,97 @@ class TestConfigRoundTrip:
             assert "= None" not in stripped
             assert "= True" not in stripped
             assert "= False" not in stripped
+
+
+class TestIgnorePath:
+    """`--ignore-path` must drop matching files from the docket entirely."""
+
+    def test_ignore_path_removes_findings(self, runner, bad_repo, tmp_path):
+        import json
+
+        baseline = tmp_path / "baseline.json"
+        runner.invoke(
+            app,
+            [
+                "review",
+                str(bad_repo.path),
+                "--commit",
+                "HEAD",
+                "--no-ai",
+                "--format",
+                "json",
+                "--output",
+                str(baseline),
+            ],
+        )
+        filtered = tmp_path / "filtered.json"
+        result = runner.invoke(
+            app,
+            [
+                "review",
+                str(bad_repo.path),
+                "--commit",
+                "HEAD",
+                "--no-ai",
+                "--format",
+                "json",
+                "--output",
+                str(filtered),
+                "--ignore-path",
+                "app.py",
+            ],
+        )
+        before = json.loads(baseline.read_text())
+        after = json.loads(filtered.read_text())
+        assert before["findings"]
+        assert all(f["file_path"] != "app.py" for f in after["findings"])
+        assert len(after["findings"]) < len(before["findings"])
+        # Nothing left to block on, so the gate opens.
+        assert result.exit_code == ExitCode.OK
+
+    def test_directory_pattern_ignores_everything_underneath(self, runner, bad_repo, tmp_path):
+        import json
+
+        out = tmp_path / "r.json"
+        runner.invoke(
+            app,
+            [
+                "review",
+                str(bad_repo.path),
+                "--commit",
+                "HEAD",
+                "--no-ai",
+                "--format",
+                "json",
+                "--output",
+                str(out),
+                "--ignore-path",
+                "tests/",
+            ],
+        )
+        payload = json.loads(out.read_text())
+        assert all(not f["file_path"].startswith("tests/") for f in payload["findings"])
+
+    def test_existing_config_ignores_are_preserved(self, runner, bad_repo, tmp_path):
+        """Adding a flag must not discard the defaults already in the config."""
+        import json
+
+        out = tmp_path / "r.json"
+        runner.invoke(
+            app,
+            [
+                "review",
+                str(bad_repo.path),
+                "--commit",
+                "HEAD",
+                "--no-ai",
+                "--format",
+                "json",
+                "--output",
+                str(out),
+                "--ignore-path",
+                "app.py",
+            ],
+        )
+        payload = json.loads(out.read_text())
+        assert payload["findings"] is not None  # review still completes

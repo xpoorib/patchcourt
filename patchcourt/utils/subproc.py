@@ -14,6 +14,7 @@ ruff/bandit/semgrep).  It enforces:
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -51,6 +52,20 @@ class CommandError(RuntimeError):
     """Raised when a permitted command could not be executed at all."""
 
 
+def _executable_name(path: str) -> str:
+    """Bare executable name, case- and platform-suffix-insensitive.
+
+    Windows resolves ``git`` to ``git.exe``; the allowlist names the
+    executable, not the platform's file suffix.
+    """
+    # Windows paths can appear on any platform (e.g. a config written on a
+    # developer's machine), so split on both separators.
+    base = re.split(r"[\\/]", path)[-1]
+    if base.lower().endswith(".exe"):
+        base = base[:-4]
+    return base.lower()
+
+
 def _scrubbed_env() -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not any(k.startswith(p) for p in _ENV_DROP_PREFIXES)}
     env.update(
@@ -79,10 +94,10 @@ def run_command(
     if not argv:
         raise CommandError("empty command")
     exe = argv[0]
-    base = os.path.basename(exe)
+    base = _executable_name(exe)
     if check_allowed and base not in ALLOWED_EXECUTABLES:
         raise CommandError(f"executable not permitted: {base}")
-    resolved = shutil.which(base)
+    resolved = shutil.which(os.path.basename(exe))
     if resolved is None:
         raise CommandError(f"executable not found on PATH: {base}")
 

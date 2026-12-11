@@ -84,6 +84,7 @@ def _parse_evidence(raw: Any, *, file_path: str | None) -> list[Evidence]:
                 )
             )
         except Exception:
+            # One malformed evidence item must not abort the whole finding.
             continue
     return evidence
 

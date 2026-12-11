@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import sys
 
 import pytest
 
@@ -196,11 +197,13 @@ class TestHistoryStore:
         assert stats["reviews"] == 2
         assert set(stats["by_verdict"]) == {"APPROVED", "REJECTED"}
 
+    @pytest.mark.skipif(
+        sys.platform == "win32",
+        reason="Windows has no POSIX mode bits; ACLs are not observable via st_mode",
+    )
     def test_database_permissions_are_restrictive(self, history_path):
-        import os
-
         seed(history_path)
-        mode = os.stat(history_path).st_mode & 0o777
+        mode = history_path.stat().st_mode & 0o777
         assert mode & 0o077 == 0, f"history db is too permissive: {oct(mode)}"
 
     def test_sql_injection_through_repository_filter(self, history_path):
